@@ -32,10 +32,10 @@ This repository is organized as a multi-language SDK monorepo:
 
 Both the TypeScript and Python Edge SDKs collect and transmit zero out-of-band telemetry, analytics, usage metrics, or crash reports.
 
-All network communication occurs strictly with:
+For the SDK’s built-in functionality, network communication occurs strictly with:
 
 - Your configured Aembit tenant Edge API endpoint (`/edge/v1/auth` and `/edge/v1/credentials`).
-- Local or runtime Trust Provider identity sources required for workload attestation (such as cloud instance metadata services or environment-provided credentials and tokens).
+- Local or runtime Trust Provider identity sources required for workload attestation. Custom Trust Provider implementations are application code and may perform additional network communication.
 
 Both SDKs remain silent by default and emit operational logs only when you explicitly configure a logger or logging handler in your application.
 
