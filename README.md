@@ -28,6 +28,17 @@ This repository is organized as a multi-language SDK monorepo:
 - [`docs/`](./docs): High-level SDK design and architectural documentation.
 - [`spec/`](./spec): Cross-language contracts and pinned OpenAPI specifications.
 
+## Telemetry & Privacy
+
+Both the TypeScript and Python Edge SDKs collect and transmit zero out-of-band telemetry, analytics, usage metrics, or crash reports.
+
+All network communication occurs strictly with:
+
+- Your configured Aembit tenant Edge API endpoint (`/edge/v1/auth` and `/edge/v1/credentials`).
+- Local or runtime Trust Provider identity sources required for workload attestation (such as cloud instance metadata services or environment-provided credentials and tokens).
+
+Both SDKs remain silent by default and emit operational logs only when you explicitly configure a logger or logging handler in your application.
+
 ## Documentation & Resources
 
 - [Official Aembit Edge API Guide](https://docs.aembit.io/dev-guide/api/edge/)
