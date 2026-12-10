@@ -11,7 +11,7 @@ The Aembit Edge SDK allows Python backend services, serverless functions, web ap
 ## Features
 
 - 🔐 **Zero Hardcoded Secrets**: Authenticate via workload identity (AWS STS Role, GitHub Actions OIDC, GitLab CI/CD OIDC, Terraform Cloud OIDC).
-- 🔄 **Automatic Token Lifecycle**: Built-in in-memory bearer token caching and proactive background refresh.
+- 🔄 **Automatic Token Lifecycle**: Built-in in-memory bearer token caching, automatic on-demand refresh before expiration, and transient error resilience.
 - 🪵 **Standard Library Logging**: Configured via the standard `logging` library under the `aembit_edge` namespace.
 - 📦 **Modern Python**: Strictly typed, supporting Python `>=3.12`.
 
