@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
+from ._auth_cache import build_auth_cache_key
 from .base import CollectedTrustProviderIdentity, TrustProviderKind
 
 DEFAULT_GITHUB_ID = "github"
@@ -60,7 +61,10 @@ class GitHubTrustProvider:
                 "GitHub Trust Provider requires a non-empty identity token",
                 retryable=False,
             )
-        return CollectedTrustProviderIdentity(client={"github": {"identityToken": token_clean}})
+        return CollectedTrustProviderIdentity(
+            client={"github": {"identityToken": token_clean}},
+            auth_cache_key=build_auth_cache_key(token_clean, "github"),
+        )
 
 
 @dataclass(slots=True)
@@ -108,7 +112,10 @@ class TerraformTrustProvider:
                 "Terraform Trust Provider requires a non-empty identity token",
                 retryable=False,
             )
-        return CollectedTrustProviderIdentity(client={"terraform": {"identityToken": token_clean}})
+        return CollectedTrustProviderIdentity(
+            client={"terraform": {"identityToken": token_clean}},
+            auth_cache_key=build_auth_cache_key(token_clean, "terraform"),
+        )
 
 
 @dataclass(slots=True)
@@ -156,4 +163,7 @@ class GitLabTrustProvider:
                 "GitLab Trust Provider requires a non-empty identity token",
                 retryable=False,
             )
-        return CollectedTrustProviderIdentity(client={"gitlab": {"identityToken": token_clean}})
+        return CollectedTrustProviderIdentity(
+            client={"gitlab": {"identityToken": token_clean}},
+            auth_cache_key=build_auth_cache_key(token_clean, "gitlab"),
+        )

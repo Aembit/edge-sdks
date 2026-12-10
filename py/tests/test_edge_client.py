@@ -6,7 +6,9 @@ import json
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 from types import MappingProxyType
+from typing import cast
 
 import pytest
 
@@ -20,6 +22,12 @@ from aembit_edge.retry import RetryPolicy
 from aembit_edge.trust_providers import (
     AwsRoleTrustProvider,
     CollectedTrustProviderIdentity,
+    GcpIdentityTokenTrustProvider,
+    GitHubTrustProvider,
+    GitLabTrustProvider,
+    KubernetesServiceAccountTrustProvider,
+    OidcIdTokenTrustProvider,
+    TerraformTrustProvider,
     TrustProvider,
 )
 
@@ -1214,6 +1222,203 @@ def test_authenticate_rejects_invalid_client_workload_details() -> None:
 
     with pytest.raises(CredentialError):
         client.authenticate()
+
+
+def _build_dynamic_token_provider(
+    provider_kind: str,
+    getter: Callable[[], str],
+) -> TrustProvider:
+    # Concrete token providers declare `kind` as ClassVar, while TrustProvider uses @property.
+    if provider_kind == "oidc":
+        return cast(TrustProvider, OidcIdTokenTrustProvider(identity_token=getter))
+    if provider_kind == "github":
+        return cast(TrustProvider, GitHubTrustProvider(identity_token=getter))
+    if provider_kind == "gitlab":
+        return cast(TrustProvider, GitLabTrustProvider(identity_token=getter))
+    if provider_kind == "terraform":
+        return cast(TrustProvider, TerraformTrustProvider(identity_token=getter))
+    if provider_kind == "gcp":
+        return cast(TrustProvider, GcpIdentityTokenTrustProvider(identity_token=getter))
+    if provider_kind == "k8s":
+        return cast(TrustProvider, KubernetesServiceAccountTrustProvider(token=getter))
+    raise AssertionError(f"Unexpected provider kind: {provider_kind}")
+
+
+@pytest.mark.parametrize(
+    "provider_kind",
+    ["oidc", "github", "gitlab", "terraform", "gcp", "k8s"],
+)
+def test_get_credential_reauthenticates_immediately_when_dynamic_token_rotates(
+    provider_kind: str,
+) -> None:
+    tokens = iter(["identity-token-1", "identity-token-2"])
+    provider = _build_dynamic_token_provider(provider_kind, lambda: next(tokens))
+    sender = SenderStub(
+        [
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"accessToken": "edge-token-1", "expiresIn": 3600}),
+            ),
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"data": {"apiKey": "cred-1"}}),
+            ),
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"accessToken": "edge-token-2", "expiresIn": 3600}),
+            ),
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"data": {"apiKey": "cred-2"}}),
+            ),
+        ]
+    )
+    client = build_client(sender=sender, provider=provider)
+    request = GetCredentialInput(server=CredentialServerRef(host="db.internal", port=443))
+
+    first = client.get_credential(request)
+    second = client.get_credential(request)
+
+    assert first.data == {"apiKey": "cred-1"}
+    assert second.data == {"apiKey": "cred-2"}
+    assert [call["url"] for call in sender.calls] == [
+        "https://tenant.aembit.io/edge/v1/auth",
+        "https://tenant.aembit.io/edge/v1/credentials",
+        "https://tenant.aembit.io/edge/v1/auth",
+        "https://tenant.aembit.io/edge/v1/credentials",
+    ]
+    assert sender.calls[1]["headers"] == {
+        "Authorization": "Bearer edge-token-1",
+        "Content-Type": "application/json",
+    }
+    assert sender.calls[3]["headers"] == {
+        "Authorization": "Bearer edge-token-2",
+        "Content-Type": "application/json",
+    }
+
+
+@pytest.mark.parametrize(
+    "provider_kind",
+    ["oidc", "github", "gitlab", "terraform", "gcp", "k8s"],
+)
+def test_get_credential_reuses_cached_token_when_dynamic_token_is_unchanged(
+    provider_kind: str,
+) -> None:
+    tokens = iter(["stable-identity-token", "  stable-identity-token\n"])
+    provider = _build_dynamic_token_provider(provider_kind, lambda: next(tokens))
+    sender = SenderStub(
+        [
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"accessToken": "edge-token-1", "expiresIn": 3600}),
+            ),
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"data": {"apiKey": "cred-1"}}),
+            ),
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"data": {"apiKey": "cred-2"}}),
+            ),
+        ]
+    )
+    client = build_client(sender=sender, provider=provider)
+    request = GetCredentialInput(server=CredentialServerRef(host="db.internal", port=443))
+
+    first = client.get_credential(request)
+    second = client.get_credential(request)
+
+    assert first.data == {"apiKey": "cred-1"}
+    assert second.data == {"apiKey": "cred-2"}
+    assert [call["url"] for call in sender.calls] == [
+        "https://tenant.aembit.io/edge/v1/auth",
+        "https://tenant.aembit.io/edge/v1/credentials",
+        "https://tenant.aembit.io/edge/v1/credentials",
+    ]
+    assert sender.calls[1]["headers"] == {
+        "Authorization": "Bearer edge-token-1",
+        "Content-Type": "application/json",
+    }
+    assert sender.calls[2]["headers"] == {
+        "Authorization": "Bearer edge-token-1",
+        "Content-Type": "application/json",
+    }
+
+
+def test_get_credential_reauthenticates_when_k8s_token_file_rotates(tmp_path: Path) -> None:
+    token_file = tmp_path / "token"
+    token_file.write_text("k8s-file-token-1\n", encoding="utf-8")
+    provider = cast(
+        TrustProvider,
+        KubernetesServiceAccountTrustProvider(token_path=str(token_file)),
+    )
+    sender = SenderStub(
+        [
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"accessToken": "edge-token-1", "expiresIn": 3600}),
+            ),
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"data": {"apiKey": "cred-1"}}),
+            ),
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"data": {"apiKey": "cred-2"}}),
+            ),
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"accessToken": "edge-token-2", "expiresIn": 3600}),
+            ),
+            RawHttpResponse(
+                status=200,
+                headers={},
+                body=json.dumps({"data": {"apiKey": "cred-3"}}),
+            ),
+        ]
+    )
+    client = build_client(sender=sender, provider=provider)
+    request = GetCredentialInput(server=CredentialServerRef(host="db.internal", port=443))
+
+    first = client.get_credential(request)
+    second = client.get_credential(request)
+
+    token_file.write_text("k8s-file-token-2\n", encoding="utf-8")
+    third = client.get_credential(request)
+
+    assert first.data == {"apiKey": "cred-1"}
+    assert second.data == {"apiKey": "cred-2"}
+    assert third.data == {"apiKey": "cred-3"}
+    assert [call["url"] for call in sender.calls] == [
+        "https://tenant.aembit.io/edge/v1/auth",
+        "https://tenant.aembit.io/edge/v1/credentials",
+        "https://tenant.aembit.io/edge/v1/credentials",
+        "https://tenant.aembit.io/edge/v1/auth",
+        "https://tenant.aembit.io/edge/v1/credentials",
+    ]
+    assert sender.calls[1]["headers"] == {
+        "Authorization": "Bearer edge-token-1",
+        "Content-Type": "application/json",
+    }
+    assert sender.calls[2]["headers"] == {
+        "Authorization": "Bearer edge-token-1",
+        "Content-Type": "application/json",
+    }
+    assert sender.calls[4]["headers"] == {
+        "Authorization": "Bearer edge-token-2",
+        "Content-Type": "application/json",
+    }
 
 
 def _aws_role_minimal_signer(*, region: str) -> AwsRoleSignedRequestData:
