@@ -11,7 +11,7 @@ The Aembit Edge SDK enables workloads, serverless functions, AI agents, and MCP 
 ## Features
 
 - 🔐 **Zero Hardcoded Secrets**: Authenticate via workload identity (AWS IMDSv2, AWS STS Role, GCP Identity Token, GitHub Actions OIDC, Generic OIDC).
-- 🔄 **Automatic Token Lifecycle**: Built-in in-memory bearer token caching and proactive background refresh.
+- 🔄 **Automatic Token Lifecycle**: Built-in in-memory bearer token caching, automatic on-demand refresh before expiration, and transient error resilience.
 - ⚡ **Tree-Shakeable Subpath Imports**: Optimize bundle sizes by importing only the trust providers you need.
 - 🪵 **Structured Logging**: Pluggable `AembitLogger` interface compatible with Winston, Pino, or standard console.
 - 📦 **Modern ESM & TypeScript**: Strict type safety targeting Node.js `>=20`.

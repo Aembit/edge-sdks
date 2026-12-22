@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from ..errors import TrustProviderError
+from ._auth_cache import build_auth_cache_key
 from .base import CollectedTrustProviderIdentity, TrustProviderKind
 
 DEFAULT_PROVIDER_ID = "gcp-identity-token"
@@ -56,4 +57,7 @@ class GcpIdentityTokenTrustProvider:
                 retryable=False,
             )
 
-        return CollectedTrustProviderIdentity(client={"gcp": {"identityToken": token_clean}})
+        return CollectedTrustProviderIdentity(
+            client={"gcp": {"identityToken": token_clean}},
+            auth_cache_key=build_auth_cache_key(token_clean, "gcp"),
+        )

@@ -1,11 +1,16 @@
 # Copyright 2024-present Aembit, Inc.
 # SPDX-License-Identifier: Apache-2.0
+import hashlib
 from unittest.mock import mock_open, patch
 
 import pytest
 
 from aembit_edge.errors import TrustProviderError
 from aembit_edge.trust_providers import KubernetesServiceAccountTrustProvider
+
+
+def _expected_cache_key(token: str) -> str:
+    return f"k8s:{hashlib.sha256(token.encode('utf-8')).hexdigest()}"
 
 
 def test_collect_identity_static_string() -> None:
@@ -21,6 +26,7 @@ def test_collect_identity_static_string() -> None:
 
     identity = provider.collect_identity()
     assert identity.client == {"k8s": {"serviceAccountToken": "static-k8s-123"}}
+    assert identity.auth_cache_key == _expected_cache_key("static-k8s-123")
 
 
 def test_collect_identity_custom_id_and_path() -> None:
@@ -51,6 +57,7 @@ def test_collect_identity_callable() -> None:
 
     identity = provider.collect_identity()
     assert identity.client == {"k8s": {"serviceAccountToken": "token-from-callable"}}
+    assert identity.auth_cache_key == _expected_cache_key("token-from-callable")
     assert called_count == 1
 
 
@@ -81,6 +88,7 @@ def test_collect_identity_from_file_success() -> None:
         identity = provider.collect_identity()
         mock_file.assert_called_once_with("/mock/token/path", encoding="utf-8")
         assert identity.client == {"k8s": {"serviceAccountToken": "jwt-token-from-file-content"}}
+        assert identity.auth_cache_key == _expected_cache_key("jwt-token-from-file-content")
 
 
 def test_collect_identity_from_file_missing_raises_error() -> None:
