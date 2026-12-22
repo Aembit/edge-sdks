@@ -45,10 +45,15 @@ Both SDKs remain silent by default and emit operational logs only when you expli
 - [Aembit Documentation](https://docs.aembit.io/)
 - [GitHub Issue Tracker](https://github.com/Aembit/edge-sdks/issues)
 - [Contributing Guidelines](./CONTRIBUTING.md)
+- [Security Policy](./SECURITY.md)
 
 ## Contributing
 
 Contributions are welcome! Please review our [Contributing Guide](./CONTRIBUTING.md) for branch naming standards, local development checks, and pull request workflows.
+
+## Security
+
+Please do not report security vulnerabilities through public GitHub issues, pull requests, or discussions. Review our [Security Policy](./SECURITY.md) for supported versions and private reporting instructions.
 
 ## License
 
