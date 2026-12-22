@@ -8,7 +8,9 @@
   "pinDigests": true,
   "prHourlyLimit": 0,
   "prConcurrentLimit": 0,
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "vulnerabilityAlerts": {
     "groupName": null
   },
@@ -41,19 +43,38 @@
       "groupSingleUpdates": true
     },
     {
+      "description": "Disable Renovate updates for npm overrides to prevent EOVERRIDE lockfile failures when npm install <pkg>@<ver> is invoked",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["overrides"],
+      "enabled": false
+    },
+    {
+      "description": "Hold TypeScript below 6.0.0 until tsconfig.json is migrated for TS 6.0 (types: []) and typescript-eslint supports TS 7.x",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6.0.0"
+    },
+    {
       "matchPackageNames": [
         "typescript",
+        "typescript-eslint",
         "/^@typescript-eslint//"
       ],
-      "groupName": "TypeScript & ESLint Ecosystem (all versions)"
+      "groupName": "TypeScript & ESLint Ecosystem (all versions)",
+      "separateMajorMinor": false,
+      "groupSingleUpdates": true
     },
     {
       "matchManagers": ["pip_requirements", "pep621", "poetry", "pipenv"],
-      "groupName": "Python dependencies (all versions)"
+      "groupName": "Python dependencies (all versions)",
+      "separateMajorMinor": false,
+      "groupSingleUpdates": true
     },
     {
       "matchManagers": ["github-actions"],
-      "groupName": "GitHub Actions (all versions)"
+      "groupName": "GitHub Actions (all versions)",
+      "separateMajorMinor": false,
+      "groupSingleUpdates": true
     }
   ]
 }

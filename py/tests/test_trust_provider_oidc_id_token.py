@@ -1,9 +1,15 @@
 # Copyright 2024-present Aembit, Inc.
 # SPDX-License-Identifier: Apache-2.0
+import hashlib
+
 import pytest
 
 from aembit_edge.errors import TrustProviderError
 from aembit_edge.trust_providers import OidcIdTokenTrustProvider
+
+
+def _expected_cache_key(token: str) -> str:
+    return f"oidc:{hashlib.sha256(token.encode('utf-8')).hexdigest()}"
 
 
 def test_collect_identity_static_string() -> None:
@@ -16,6 +22,7 @@ def test_collect_identity_static_string() -> None:
 
     identity = provider.collect_identity()
     assert identity.client == {"oidc": {"identityToken": "static-token-123"}}
+    assert identity.auth_cache_key == _expected_cache_key("static-token-123")
 
 
 def test_collect_identity_custom_id() -> None:
@@ -44,7 +51,21 @@ def test_collect_identity_callable() -> None:
 
     identity = provider.collect_identity()
     assert identity.client == {"oidc": {"identityToken": "token-from-callable"}}
+    assert identity.auth_cache_key == _expected_cache_key("token-from-callable")
     assert called_count == 1
+
+
+def test_collect_identity_cache_key_trims_whitespace_and_differs_on_rotation() -> None:
+    """The cache key should hash the trimmed token and change when the token rotates."""
+    tokens = iter(["  rotated-token-1\n", "rotated-token-2"])
+    provider = OidcIdTokenTrustProvider(identity_token=lambda: next(tokens))
+
+    first = provider.collect_identity()
+    second = provider.collect_identity()
+
+    assert first.auth_cache_key == _expected_cache_key("rotated-token-1")
+    assert second.auth_cache_key == _expected_cache_key("rotated-token-2")
+    assert first.auth_cache_key != second.auth_cache_key
 
 
 def test_empty_token_raises_error() -> None:

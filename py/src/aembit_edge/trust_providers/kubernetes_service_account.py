@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from ..errors import TrustProviderError
+from ._auth_cache import build_auth_cache_key
 from .base import CollectedTrustProviderIdentity, TrustProviderKind
 
 DEFAULT_PROVIDER_ID = "kubernetes-service-account"
@@ -80,4 +81,7 @@ class KubernetesServiceAccountTrustProvider:
                 retryable=False,
             )
 
-        return CollectedTrustProviderIdentity(client={"k8s": {"serviceAccountToken": token_clean}})
+        return CollectedTrustProviderIdentity(
+            client={"k8s": {"serviceAccountToken": token_clean}},
+            auth_cache_key=build_auth_cache_key(token_clean, "k8s"),
+        )

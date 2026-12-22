@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
+import hashlib
+
 import pytest
 
 from aembit_edge.errors import TrustProviderError
@@ -11,6 +13,10 @@ from aembit_edge.trust_providers import (
     TerraformTrustProvider,
     TrustProvider,
 )
+
+
+def _expected_cache_key(prefix: str, token: str) -> str:
+    return f"{prefix}:{hashlib.sha256(token.encode('utf-8')).hexdigest()}"
 
 
 def test_github_provider_initialization_and_protocol() -> None:
@@ -42,7 +48,7 @@ def test_github_provider_collect_identity_success() -> None:
     """GitHubTrustProvider should return correct identity payload."""
     provider = GitHubTrustProvider(identity_token="my-token")
     identity = provider.collect_identity()
-    assert identity.auth_cache_key is None
+    assert identity.auth_cache_key == _expected_cache_key("github", "my-token")
     assert identity.client == {"github": {"identityToken": "my-token"}}
 
     # Whitespace-only tokens should be rejected
@@ -89,7 +95,7 @@ def test_terraform_provider_collect_identity_success() -> None:
     """TerraformTrustProvider should return correct identity payload."""
     provider = TerraformTrustProvider(identity_token="my-token")
     identity = provider.collect_identity()
-    assert identity.auth_cache_key is None
+    assert identity.auth_cache_key == _expected_cache_key("terraform", "my-token")
     assert identity.client == {"terraform": {"identityToken": "my-token"}}
 
     # Whitespace-only tokens should be rejected
@@ -135,7 +141,7 @@ def test_gitlab_provider_collect_identity_success() -> None:
     """GitLabTrustProvider should return correct identity payload."""
     provider = GitLabTrustProvider(identity_token="my-token")
     identity = provider.collect_identity()
-    assert identity.auth_cache_key is None
+    assert identity.auth_cache_key == _expected_cache_key("gitlab", "my-token")
     assert identity.client == {"gitlab": {"identityToken": "my-token"}}
 
     # Whitespace-only tokens should be rejected
@@ -161,15 +167,32 @@ def test_oidc_providers_with_callable() -> None:
 
     github = GitHubTrustProvider(identity_token=get_token)
     assert github.get_identity_single_flight_key() is None
-    assert github.collect_identity().client == {"github": {"identityToken": "dynamic-token"}}
+    github_identity = github.collect_identity()
+    assert github_identity.client == {"github": {"identityToken": "dynamic-token"}}
+    assert github_identity.auth_cache_key == _expected_cache_key("github", "dynamic-token")
 
     terraform = TerraformTrustProvider(identity_token=get_token)
     assert terraform.get_identity_single_flight_key() is None
-    assert terraform.collect_identity().client == {"terraform": {"identityToken": "dynamic-token"}}
+    terraform_identity = terraform.collect_identity()
+    assert terraform_identity.client == {"terraform": {"identityToken": "dynamic-token"}}
+    assert terraform_identity.auth_cache_key == _expected_cache_key("terraform", "dynamic-token")
 
     gitlab = GitLabTrustProvider(identity_token=get_token)
     assert gitlab.get_identity_single_flight_key() is None
-    assert gitlab.collect_identity().client == {"gitlab": {"identityToken": "dynamic-token"}}
+    gitlab_identity = gitlab.collect_identity()
+    assert gitlab_identity.client == {"gitlab": {"identityToken": "dynamic-token"}}
+    assert gitlab_identity.auth_cache_key == _expected_cache_key("gitlab", "dynamic-token")
+
+    assert (
+        len(
+            {
+                github_identity.auth_cache_key,
+                terraform_identity.auth_cache_key,
+                gitlab_identity.auth_cache_key,
+            }
+        )
+        == 3
+    )
 
 
 def test_oidc_providers_with_callable_error() -> None:
