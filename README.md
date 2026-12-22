@@ -44,8 +44,9 @@ Both SDKs remain silent by default and emit operational logs only when you expli
 - [Official Aembit Edge API Guide](https://docs.aembit.io/dev-guide/api/edge/)
 - [Aembit Documentation](https://docs.aembit.io/)
 - [GitHub Issue Tracker](https://github.com/Aembit/edge-sdks/issues)
-- [Contributing Guidelines](./CONTRIBUTING.md)
 - [Support Policy](./SUPPORT.md)
+- [Contributing Guidelines](./CONTRIBUTING.md)
+- [Security Policy](./SECURITY.md)
 
 ## Support
 
@@ -56,6 +57,10 @@ See the [Support Policy](./SUPPORT.md) for support tiers, supported versions, an
 ## Contributing
 
 Contributions are welcome! Please review our [Contributing Guide](./CONTRIBUTING.md) for branch naming standards, local development checks, and pull request workflows.
+
+## Security
+
+Please do not report security vulnerabilities through public GitHub issues, pull requests, or discussions. Review our [Security Policy](./SECURITY.md) for supported versions and private reporting instructions.
 
 ## License
 
